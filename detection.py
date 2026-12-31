@@ -69,16 +69,14 @@ def main():
     # device = "cpu"
     print(f"Device: {device}")
 
-    data_dir = Path(__file__).resolve().parent / "Data" / "power"
-    txt = (data_dir / "power.txt").read_text(encoding="utf-8")
-    gml = (data_dir / "power.gml").read_text(encoding="utf-8")
-
-    # The dataset has a metadata line before the actual GML graph.
-    gml_lines = gml.splitlines()
-    if gml_lines and gml_lines[0].startswith("Creator "):
-        gml_lines = gml_lines[1:]
-    G = nx.parse_gml(gml_lines, label=None)
-    # G= nx.karate_club_graph()  # small graph for testing
+    G = nx.karate_club_graph()
+    # Power graph option:
+    # data_dir = Path(__file__).resolve().parent / "Data" / "power"
+    # gml = (data_dir / "power.gml").read_text(encoding="utf-8")
+    # gml_lines = gml.splitlines()
+    # if gml_lines and gml_lines[0].startswith("Creator "):
+    #     gml_lines = gml_lines[1:]
+    # G = nx.parse_gml(gml_lines, label=None)
     print(f"Graph: {G.number_of_nodes()} nodes, {G.number_of_edges()} edges")
 
     # 2. Node2Vec configuration
@@ -91,7 +89,6 @@ def main():
     num_negative = 5
     lam = 1.5
     lr = 0.0005
-    freeze_embeddings_after = 5
 
     custom_results = {}
     for loss_type in ("negative_sampling", "contrastive"):
@@ -103,16 +100,16 @@ def main():
             torch.cuda.manual_seed_all(seed)
 
         n2v = Node2Vec(
-            G, p=p, q=q, dimension=512, walks_per_node=10,
-            walk_length=20, context_size=6,
+            G, p=p, q=q, dimension=embedding_dim,
+            walks_per_node=walks_per_node,
+            walk_length=walk_length, context_size=context_size,
             num_communities=G.number_of_nodes(),
         )
         print(f"\nStarting custom training ({loss_type})...")
         emb = n2v.fit(
             num_negative=num_negative,
-            epochs=20, lam=4.0, beta=0.1, batch_size=4096, lr=0.0005,
+            epochs=20, lam=lam, beta=0.1, batch_size=256, lr=lr,
             mod_every=5, edge_batch=50_000, warmup_epochs=4,
-            freeze_embeddings_after=freeze_embeddings_after,
             loss_type=loss_type, device=device,
         )
         communities = n2v.get_communities()
