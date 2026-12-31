@@ -64,7 +64,7 @@ def main():
     
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
-        set_seed(42)
+        set_seed(seed)
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     # device = "cpu"
@@ -133,10 +133,11 @@ def main():
     )
 
     node_ids = list(G.nodes())
+    kmeans_cluster_count = len(custom_results["negative_sampling"][0])
     kmeans_results = {}
     for loss_type, (_, _, embeddings) in custom_results.items():
         labels = KMeans(
-            n_clusters=len(leiden_groups),
+            n_clusters=kmeans_cluster_count,
             random_state=seed,
             n_init=10,
         ).fit_predict(embeddings)
@@ -149,7 +150,10 @@ def main():
         )
         kmeans_results[loss_type] = (partition, modularity)
 
-    print("\nModularity comparison (KMeans uses Leiden's cluster count)")
+    print(
+        "\nModularity comparison "
+        f"(KMeans K = negative-sampling community count: {kmeans_cluster_count})"
+    )
     print(f"{'Method':<34} {'K':>4} {'Q':>12} {'Delta vs Leiden':>18}")
     print("-" * 72)
     for loss_type, (partition, modularity, _) in custom_results.items():
