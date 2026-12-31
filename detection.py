@@ -109,6 +109,7 @@ def main():
         )
         print(f"\nStarting custom training ({loss_type})...")
         emb = n2v.fit(
+            num_negative=num_negative,
             epochs=20, lam=4.0, beta=0.1, batch_size=4096, lr=0.0005,
             mod_every=5, edge_batch=50_000, warmup_epochs=4,
             freeze_embeddings_after=freeze_embeddings_after,
