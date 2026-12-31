@@ -37,6 +37,22 @@ class NegativeSamplingLoss(nn.Module):
         return (positive_loss + negative_loss).mean()
 
 
+class ContrastiveLoss(nn.Module):
+    """InfoNCE over one positive context and its sampled negative contexts."""
+
+    def __init__(self, temperature=1.0):
+        super().__init__()
+        if temperature <= 0:
+            raise ValueError("temperature must be positive")
+        self.temperature = temperature
+
+    def forward(self, positive_logits, negative_logits):
+        logits = torch.cat((positive_logits.unsqueeze(1), negative_logits), dim=1)
+        logits = logits / self.temperature
+        targets = torch.zeros(logits.size(0), dtype=torch.long, device=logits.device)
+        return F.cross_entropy(logits, targets)
+
+
 # ---------------------------------------------------------------------------
 # Community detection head
 # ---------------------------------------------------------------------------

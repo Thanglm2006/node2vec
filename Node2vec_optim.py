@@ -6,6 +6,7 @@ from Node2vecWalk import random_walk
 from Preprocess import preprocess_transition_probs
 from Skip_gram_optim import (
     CommunityHead,
+    ContrastiveLoss,
     NegativeSamplingLoss,
     SkipGram,
     collapse_regularization,
@@ -119,9 +120,11 @@ class Node2Vec:
         edge_batch=None,     # số cạnh lấy mẫu mỗi lần tính Q (None = toàn bộ)
         warmup_epochs=1,     # các epoch đầu chỉ train Skip-gram (lam = 0)
         freeze_embeddings_after=None,  # freeze embedding tables after N epochs
+        loss_type="negative_sampling",
+        contrastive_temperature=1.0,
         device=None,
     ):
-        """L = L_NS - lam * Q_soft + beta * L_collapse
+        """Train with a Skip-gram loss plus modularity and collapse terms.
 
         Trả về embedding (N, d) theo thứ tự self.node_ids.
         Cộng đồng: self.get_communities().
@@ -153,6 +156,8 @@ class Node2Vec:
             lam=lam, beta=beta, mod_every=mod_every,
             edge_batch=edge_batch, warmup_epochs=warmup_epochs,
             freeze_embeddings_after=freeze_embeddings_after,
+            loss_type=loss_type,
+            contrastive_temperature=contrastive_temperature,
             device=device,
         )
         return self.model.get_embeddings().detach().cpu().numpy()
@@ -162,10 +167,18 @@ class Node2Vec:
     # ------------------------------------------------------------------
     def train_joint(self, sources, pos_contexts, negatives, graph, epochs,
                     batch_size, lr, lam, beta, mod_every, edge_batch,
-                    warmup_epochs, freeze_embeddings_after, device):
+                    warmup_epochs, freeze_embeddings_after, loss_type,
+                    contrastive_temperature, device):
         src, dst, w, degree = graph
         model, head = self.model, self.head
-        criterion = NegativeSamplingLoss()
+        if loss_type == "negative_sampling":
+            criterion = NegativeSamplingLoss()
+        elif loss_type == "contrastive":
+            criterion = ContrastiveLoss(temperature=contrastive_temperature)
+        else:
+            raise ValueError(
+                "loss_type must be 'negative_sampling' or 'contrastive'"
+            )
         optimizer = torch.optim.AdamW(
             list(model.parameters()) + list(head.parameters()), lr=lr
         )
@@ -239,9 +252,9 @@ class Node2Vec:
                 progress.set_postfix(ns=f"{l_ns.item():.4f}", Q=f"{last_q:.4f}")
 
             epoch_ns = total_ns / total_samples
-            history.append({"ns_loss": epoch_ns, "modularity": last_q})
+            history.append({"skipgram_loss": epoch_ns, "modularity": last_q})
             print(
-                f"Epoch [{epoch + 1}/{epochs}] NS loss: {epoch_ns:.4f} "
+                f"Epoch [{epoch + 1}/{epochs}] {loss_type} loss: {epoch_ns:.4f} "
                 f"| Q_soft: {last_q:.4f}"
             )
 

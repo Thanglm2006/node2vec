@@ -93,29 +93,39 @@ def main():
     lr = 0.0005
     freeze_embeddings_after = 5
 
-    n2v = Node2Vec(G, p=1.0, q=1.0, dimension=512, walks_per_node=10,
-                walk_length=20, context_size=6, num_communities=G.number_of_nodes())
+    custom_results = {}
+    for loss_type in ("negative_sampling", "contrastive"):
+        # Reset RNGs so both objectives start from the same walks and weights.
+        random.seed(seed)
+        np.random.seed(seed)
+        torch.manual_seed(seed)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(seed)
 
-    print("\nStarting custom training...")
-    emb = n2v.fit(epochs=10, lam=4.0, beta=0.1,batch_size=4096, lr=0.001,
-                mod_every=5, edge_batch=50_000, warmup_epochs=4,
-                freeze_embeddings_after=freeze_embeddings_after, device=device)
-    communities = n2v.get_communities()   # {node: community_id}
+        n2v = Node2Vec(
+            G, p=p, q=q, dimension=512, walks_per_node=10,
+            walk_length=20, context_size=6,
+            num_communities=G.number_of_nodes(),
+        )
+        print(f"\nStarting custom training ({loss_type})...")
+        emb = n2v.fit(
+            epochs=20, lam=4.0, beta=0.1, batch_size=4096, lr=0.0005,
+            mod_every=5, edge_batch=50_000, warmup_epochs=4,
+            freeze_embeddings_after=freeze_embeddings_after,
+            loss_type=loss_type, device=device,
+        )
+        communities = n2v.get_communities()
+        groups = defaultdict(set)
+        for node, community_id in communities.items():
+            groups[community_id].add(node)
 
-    print("\nCustom training finished.")
-    print(f"Embedding shape: {emb.shape}")
-    # print(f"Communities: {communities.values()}")
-    # print(f"Community counts: {np.bincount(list(communities.values()))}")
-
-
-    groups = defaultdict(set)
-    for node, c in communities.items():
-        groups[c].add(node)
-
-    custom_partition = list(groups.values())
-    custom_q = nx.community.modularity(
-        G, custom_partition, weight="weight", resolution=1
-    )
+        partition = list(groups.values())
+        modularity = nx.community.modularity(
+            G, partition, weight="weight", resolution=1
+        )
+        custom_results[loss_type] = (partition, modularity)
+        print(f"Embedding shape: {emb.shape}")
+        print(f"{loss_type} modularity Q: {modularity:.6f}")
 
     # Chạy Leiden trên chính graph và chấm điểm bằng cùng hàm modularity.
     leiden_groups = leiden_partition(G, seed=seed)
@@ -123,16 +133,21 @@ def main():
         G, leiden_groups, weight="weight", resolution=1
     )
 
-    custom_sizes = sorted((len(group) for group in custom_partition), reverse=True)
     leiden_sizes = sorted((len(group) for group in leiden_groups), reverse=True)
 
     print("\nCommunity comparison")
-    print(f"Custom: {len(custom_partition)} communities")
-    print(f"Custom sizes: {custom_sizes}")
-    print(f"Custom modularity Q: {custom_q:.6f}")
+    for loss_type, (partition, modularity) in custom_results.items():
+        sizes = sorted((len(group) for group in partition), reverse=True)
+        print(f"Custom ({loss_type}): {len(partition)} communities")
+        print(f"Custom sizes: {sizes}")
+        print(f"Custom modularity Q: {modularity:.6f}")
     print(f"Leiden: {len(leiden_groups)} communities")
     print(f"Leiden sizes: {leiden_sizes}")
     print(f"Leiden modularity Q: {leiden_q:.6f}")
-    print(f"Delta Q (custom - Leiden): {custom_q - leiden_q:+.6f}")
+    ns_q = custom_results["negative_sampling"][1]
+    contrastive_q = custom_results["contrastive"][1]
+    print(f"Delta Q (contrastive - negative_sampling): {contrastive_q - ns_q:+.6f}")
+    print(f"Delta Q (negative_sampling - Leiden): {ns_q - leiden_q:+.6f}")
+    print(f"Delta Q (contrastive - Leiden): {contrastive_q - leiden_q:+.6f}")
 if __name__ == "__main__":
     main()
