@@ -2,6 +2,7 @@ import random
 import networkx as nx
 import numpy as np
 import torch
+from sklearn.cluster import KMeans
 from Node2vec_optim import Node2Vec
 from collections import defaultdict
 from pathlib import Path
@@ -69,14 +70,14 @@ def main():
     # device = "cpu"
     print(f"Device: {device}")
 
-    G = nx.karate_club_graph()
-    # Power graph option:
-    # data_dir = Path(__file__).resolve().parent / "Data" / "power"
-    # gml = (data_dir / "power.gml").read_text(encoding="utf-8")
-    # gml_lines = gml.splitlines()
-    # if gml_lines and gml_lines[0].startswith("Creator "):
-    #     gml_lines = gml_lines[1:]
-    # G = nx.parse_gml(gml_lines, label=None)
+    # G = nx.karate_club_graph()
+    # other graph option:
+    data_dir = Path(__file__).resolve().parent / "Data" / "football"
+    gml = (data_dir / "football.gml").read_text(encoding="utf-8")
+    gml_lines = gml.splitlines()
+    if gml_lines and gml_lines[0].startswith("Creator "):
+        gml_lines = gml_lines[1:]
+    G = nx.parse_gml(gml_lines, label=None)
     print(f"Graph: {G.number_of_nodes()} nodes, {G.number_of_edges()} edges")
 
     # 2. Node2Vec configuration
@@ -121,7 +122,7 @@ def main():
         modularity = nx.community.modularity(
             G, partition, weight="weight", resolution=1
         )
-        custom_results[loss_type] = (partition, modularity)
+        custom_results[loss_type] = (partition, modularity, emb)
         print(f"Embedding shape: {emb.shape}")
         print(f"{loss_type} modularity Q: {modularity:.6f}")
 
@@ -131,21 +132,41 @@ def main():
         G, leiden_groups, weight="weight", resolution=1
     )
 
-    leiden_sizes = sorted((len(group) for group in leiden_groups), reverse=True)
+    node_ids = list(G.nodes())
+    kmeans_results = {}
+    for loss_type, (_, _, embeddings) in custom_results.items():
+        labels = KMeans(
+            n_clusters=len(leiden_groups),
+            random_state=seed,
+            n_init=10,
+        ).fit_predict(embeddings)
+        groups = defaultdict(set)
+        for node, label in zip(node_ids, labels):
+            groups[int(label)].add(node)
+        partition = list(groups.values())
+        modularity = nx.community.modularity(
+            G, partition, weight="weight", resolution=1
+        )
+        kmeans_results[loss_type] = (partition, modularity)
 
-    print("\nCommunity comparison")
-    for loss_type, (partition, modularity) in custom_results.items():
-        sizes = sorted((len(group) for group in partition), reverse=True)
-        print(f"Custom ({loss_type}): {len(partition)} communities")
-        print(f"Custom sizes: {sizes}")
-        print(f"Custom modularity Q: {modularity:.6f}")
-    print(f"Leiden: {len(leiden_groups)} communities")
-    print(f"Leiden sizes: {leiden_sizes}")
-    print(f"Leiden modularity Q: {leiden_q:.6f}")
-    ns_q = custom_results["negative_sampling"][1]
-    contrastive_q = custom_results["contrastive"][1]
-    print(f"Delta Q (contrastive - negative_sampling): {contrastive_q - ns_q:+.6f}")
-    print(f"Delta Q (negative_sampling - Leiden): {ns_q - leiden_q:+.6f}")
-    print(f"Delta Q (contrastive - Leiden): {contrastive_q - leiden_q:+.6f}")
+    print("\nModularity comparison (KMeans uses Leiden's cluster count)")
+    print(f"{'Method':<34} {'K':>4} {'Q':>12} {'Delta vs Leiden':>18}")
+    print("-" * 72)
+    for loss_type, (partition, modularity, _) in custom_results.items():
+        print(
+            f"{'Community head / ' + loss_type:<34} "
+            f"{len(partition):>4} {modularity:>12.6f} "
+            f"{modularity - leiden_q:>+18.6f}"
+        )
+        kmeans_partition, kmeans_q = kmeans_results[loss_type]
+        print(
+            f"{'KMeans / ' + loss_type:<34} "
+            f"{len(kmeans_partition):>4} {kmeans_q:>12.6f} "
+            f"{kmeans_q - leiden_q:>+18.6f}"
+        )
+    print(
+        f"{'Leiden':<34} {len(leiden_groups):>4} "
+        f"{leiden_q:>12.6f} {0.0:>+18.6f}"
+    )
 if __name__ == "__main__":
     main()
