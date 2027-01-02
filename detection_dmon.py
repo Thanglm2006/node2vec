@@ -43,6 +43,7 @@ def main():
     seed = 42
     device = "cuda" if torch.cuda.is_available() else "cpu"
     G = load_graph()
+    # G = nx.karate_club_graph()
     node_ids = list(G.nodes())
 
     num_clusters = 16
