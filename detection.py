@@ -3,7 +3,7 @@ import networkx as nx
 import numpy as np
 import torch
 from sklearn.cluster import KMeans
-from Node2vec_optim import Node2Vec
+from node2vec_impl import Node2Vec
 from collections import defaultdict
 from pathlib import Path
 

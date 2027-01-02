@@ -4,7 +4,7 @@ import numpy as np
 import torch
 from node2vec import Node2Vec as OriginalNode2Vec
 
-from Node2Vec import Node2Vec
+from node2vec_impl import Node2Vec
 
 
 def main():

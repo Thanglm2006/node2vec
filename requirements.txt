@@ -1,0 +1,11 @@
+gensim
+igraph
+leidenalg
+matplotlib
+networkx
+node2vec
+numpy
+scikit-learn
+torch
+torch-geometric
+tqdm

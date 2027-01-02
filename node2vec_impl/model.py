@@ -2,9 +2,9 @@ import numpy as np
 import torch
 from tqdm import tqdm
 
-from Node2vecWalk import random_walk
-from Preprocess import preprocess_transition_probs
-from Skip_gram_optim import (
+from .walk import random_walk
+from .preprocess import preprocess_transition_probs
+from .skip_gram import (
     CommunityHead,
     ContrastiveLoss,
     NegativeSamplingLoss,

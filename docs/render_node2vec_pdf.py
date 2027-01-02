@@ -214,7 +214,7 @@ def main():
     argument_parser.add_argument(
         "--cover-meta",
         default="Tài liệu kỹ thuật theo mã nguồn hiện tại\n"
-                "Preprocess.py · Node2vecWalk.py · Node2Vec.py · Skip_gram.py",
+                "node2vec_impl/preprocess.py · walk.py · model.py · skip_gram.py",
     )
     args = argument_parser.parse_args()
     cover_title = args.cover_title.replace("\\n", "\n")

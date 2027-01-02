@@ -5,13 +5,26 @@ This project compares a custom Node2Vec implementation with the reference
 
 ## Implementations
 
-- `Node2Vec.py` contains the custom implementation, including biased random
-  walks, positive and negative sampling, Skip-gram training, and a `fit()`
-  method for generating embeddings.
+- `node2vec_impl/` contains the custom Node2Vec model, random walks,
+  preprocessing, and Skip-gram losses.
 - `main.py` trains both implementations with the same graph and comparable
   hyperparameters.
 - `test.py` evaluates both embedding sets with repeated logistic-regression
   classification using the known Karate Club labels.
+
+## Community Detection
+
+- `models/dmon.py` implements the DMoN assignment GCN.
+- `training/dmon_trainer.py` trains DMoN with the full-batch modularity and
+  collapse objective.
+- `detection_dmon.py` compares DMoN, Leiden, and Node2Vec + community head on
+  Football over 10 seeds. The Node2Vec settings match `detection.py`.
+
+Run the comparison with:
+
+```bash
+python detection_dmon.py
+```
 
 ## Setup
 
@@ -20,7 +33,7 @@ Create and activate a virtual environment, then install the dependencies:
 ```bash
 python -m venv venv
 source venv/bin/activate
-pip install numpy networkx torch tqdm node2vec scikit-learn
+pip install -r requirements.txt
 ```
 
 The `node2vec` package uses gensim internally. Install it explicitly if your
