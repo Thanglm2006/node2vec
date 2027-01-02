@@ -6,7 +6,11 @@ This project compares a custom Node2Vec implementation with the reference
 ## Implementations
 
 - `node2vec_impl/` contains the custom Node2Vec model, random walks,
-  preprocessing, and Skip-gram losses.
+  preprocessing in `data.py`, and Skip-gram losses.
+- `training/node2vec_trainer.py` contains the Skip-gram optimization loop.
+- `Node2Vec.prepare_data()` lets evaluation reuse the same walks and sampled
+  pairs across multiple model runs; `fit()` still prepares them automatically
+  when no prepared data is passed.
 - `main.py` trains both implementations with the same graph and comparable
   hyperparameters.
 - `test.py` evaluates both embedding sets with repeated logistic-regression
@@ -15,8 +19,8 @@ This project compares a custom Node2Vec implementation with the reference
 ## Community Detection
 
 - `models/dmon.py` implements the DMoN assignment GCN.
-- `training/dmon_trainer.py` trains DMoN with the full-batch modularity and
-  collapse objective.
+- `training/dmon_trainer.py` prepares graph tensors separately and trains DMoN
+  with the full-batch modularity and collapse objective.
 - `detection_dmon.py` compares DMoN, Leiden, and Node2Vec + community head on
   Football over 10 seeds. The Node2Vec settings match `detection.py`.
 

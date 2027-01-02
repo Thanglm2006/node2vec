@@ -8,7 +8,7 @@ import torch
 
 from detection import leiden_partition
 from node2vec_impl import Node2Vec
-from training.dmon_trainer import train_dmon
+from training.dmon_trainer import prepare_dmon_data, train_dmon
 
 
 def seed_everything(seed):
@@ -48,6 +48,19 @@ def main():
 
     num_clusters = 16
     runs = 10
+    seed_everything(seed)
+    dmon_data = prepare_dmon_data(G, node_ids, device)
+    node2vec = Node2Vec(
+        G,
+        p=1.0,
+        q=1.0,
+        dimension=128,
+        walks_per_node=10,
+        walk_length=80,
+        context_size=5,
+        num_communities=G.number_of_nodes(),
+    )
+    node2vec_data = node2vec.prepare_data(num_negative=5, device=device)
     dmon_scores, dmon_cluster_counts, dmon_losses = [], [], []
     node2vec_scores, node2vec_cluster_counts = [], []
 
@@ -64,8 +77,7 @@ def main():
 
         seed_everything(run_seed)
         dmon_labels, _, dmon_loss, _ = train_dmon(
-            G,
-            node_ids,
+            dmon_data,
             device,
             num_clusters=num_clusters,
             hidden_dim=512,
@@ -80,16 +92,6 @@ def main():
         dmon_losses.append(dmon_loss)
 
         seed_everything(run_seed)
-        node2vec = Node2Vec(
-            G,
-            p=1.0,
-            q=1.0,
-            dimension=128,
-            walks_per_node=10,
-            walk_length=80,
-            context_size=5,
-            num_communities=G.number_of_nodes(),
-        )
         node2vec.fit(
             num_negative=5,
             batch_size=256,
@@ -101,6 +103,7 @@ def main():
             edge_batch=50_000,
             warmup_epochs=4,
             loss_type="negative_sampling",
+            prepared_data=node2vec_data,
             device=device,
         )
         node2vec_communities = node2vec.get_communities()

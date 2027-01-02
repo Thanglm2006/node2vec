@@ -91,6 +91,14 @@ def main():
     lam = 1.5
     lr = 0.0005
 
+    sampler = Node2Vec(
+        G, p=p, q=q, dimension=embedding_dim,
+        walks_per_node=walks_per_node,
+        walk_length=walk_length, context_size=context_size,
+        num_communities=G.number_of_nodes(),
+    )
+    prepared_data = sampler.prepare_data(num_negative=num_negative, device=device)
+
     custom_results = {}
     for loss_type in ("negative_sampling", "contrastive"):
         # Reset RNGs so both objectives start from the same walks and weights.
@@ -100,20 +108,14 @@ def main():
         if torch.cuda.is_available():
             torch.cuda.manual_seed_all(seed)
 
-        n2v = Node2Vec(
-            G, p=p, q=q, dimension=embedding_dim,
-            walks_per_node=walks_per_node,
-            walk_length=walk_length, context_size=context_size,
-            num_communities=G.number_of_nodes(),
-        )
         print(f"\nStarting custom training ({loss_type})...")
-        emb = n2v.fit(
+        emb = sampler.fit(
             num_negative=num_negative,
             epochs=20, lam=lam, beta=0.1, batch_size=256, lr=lr,
             mod_every=5, edge_batch=50_000, warmup_epochs=4,
-            loss_type=loss_type, device=device,
+            loss_type=loss_type, prepared_data=prepared_data, device=device,
         )
-        communities = n2v.get_communities()
+        communities = sampler.get_communities()
         groups = defaultdict(set)
         for node, community_id in communities.items():
             groups[community_id].add(node)
